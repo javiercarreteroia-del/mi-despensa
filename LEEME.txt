@@ -1,0 +1,10 @@
+MI DESPENSA
+1. Sube el contenido de esta carpeta a la raíz de un repositorio público de GitHub.
+2. En Settings > Pages, Deploy from a branch, main y /(root). Guarda.
+3. Abre la dirección HTTPS que muestra GitHub Pages.
+4. Prueba añadir un producto escrito o mediante foto. La lectura OCR necesita Internet y puede fallar. Edita el nombre con el botón Editar. La foto no se conserva.
+5. Para sincronizar, crea un proyecto Supabase. En SQL Editor ejecuta supabase.sql una sola vez. En config.js pon Project URL y publishable key (o anon). Sube config.js actualizado a GitHub.
+6. Crea una cuenta desde Cuenta y sincronización. Confirma el correo si Supabase lo exige. En Supabase Authentication > URL Configuration, configura Site URL con la URL de GitHub Pages.
+7. Instala desde el menú del navegador. La cesta funciona localmente sin cuenta. La sincronización requiere conexión y guarda el último estado enviado; cambios simultáneos pueden sobrescribirse.
+8. Finalizar compra permite vaciar o conservar los artículos no marcados como comprados.
+Nunca uses claves secretas ni service_role en config.js.
