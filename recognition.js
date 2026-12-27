@@ -57,44 +57,121 @@ export function identifyText(raw) {
  if(/\bsemi\s*desnatada\b/.test(t)) return 'Leche semidesnatada';
  return null;
 }
-const candidates=[
- ['a milk carton','Leche'],['a water bottle','Agua'],['a bottle of olive oil','Aceite de oliva'],
- ['a loaf of bread','Pan'],['a carton of eggs','Huevos'],['a yogurt cup','Yogur'],
- ['a piece of cheese','Queso'],['a packet of pasta','Pasta'],['a bag of rice','Arroz'],
- ['a bag of flour','Harina'],['a bag of sugar','Azúcar'],['a packet of cookies','Galletas'],
- ['a bar of chocolate','Chocolate'],['a jar of coffee','Café'],['a box of breakfast cereal','Cereales'],
- ['a carton of juice','Zumo'],['a can of tuna','Atún'],['a roll of toilet paper','Papel higiénico'],
- ['a bottle of laundry detergent','Detergente'],['a bottle of shampoo','Champú'],['a bar of soap','Jabón'],
- ['a carton of plant based oat drink','Bebida vegetal'],['a random household object','Objeto desconocido']
+const aliases=[
+ [/\b(leche|milk)\b/,'Leche'],[/\b(yogur|yoghurt|yogurt)\b/,'Yogur'],
+ [/\b(queso|cheese)\b/,'Queso'],[/\b(mantequilla|butter)\b/,'Mantequilla'],
+ [/\b(aceite|olive oil)\b/,'Aceite'],[/\b(arroz|rice)\b/,'Arroz'],
+ [/\b(pasta|macarrones|espaguetis|spaghetti)\b/,'Pasta'],[/\b(cafe|coffee)\b/,'Café'],
+ [/\b(azucar|sugar)\b/,'Azúcar'],[/\b(harina|flour)\b/,'Harina'],
+ [/\b(galletas|biscuits|cookies)\b/,'Galletas'],[/\b(chocolate)\b/,'Chocolate'],
+ [/\b(cereales|cereal)\b/,'Cereales'],[/\b(agua|water)\b/,'Agua'],
+ [/\b(zumo|jugo|juice)\b/,'Zumo'],[/\b(tomate|tomato)\b/,'Tomate'],
+ [/\b(atun|tuna)\b/,'Atún'],[/\b(papel higienico|toilet paper)\b/,'Papel higiénico'],
+ [/\b(detergente|detergent)\b/,'Detergente'],[/\b(champu|shampoo)\b/,'Champú'],
+ [/\b(jabon|soap)\b/,'Jabón'],[/\b(huevos|eggs)\b/,'Huevos'],
+ [/\b(pan|bread)\b/,'Pan'],[/\b(platano|banana)\b/,'Plátanos'],
+ [/\b(manzana|apple)\b/,'Manzanas'],[/\b(servilletas|napkins)\b/,'Servilletas'],
+ [/\b(lejia|bleach)\b/,'Lejía'],[/\b(mermelada|jam)\b/,'Mermelada'],
+ [/\b(plant based|oat milk|soy milk|almond milk|bebida de avena|bebida de soja)\b/,'Bebida vegetal'],
+ [/\b(chocolate con leche|chocolate milk)\b/,'Batido de chocolate']
 ];
-let vision;
-export async function recognize(file, progress) {
- let raw='';
- try {
-  progress('Leyendo la etiqueta del envase…');
-  if(!window.Tesseract) await new Promise((ok,no)=>{
-   const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=no;document.head.append(s);
-  });
-  const result=await window.Tesseract.recognize(file,'spa');
-  raw=result.data.text||'';
-  const name=identifyText(raw);
-  if(name) return {name,review:false};
- } catch { /* Si no hay etiqueta legible, probar la imagen. */ }
- try {
-  progress('Analizando la imagen. La primera vez puede tardar y descargar un modelo grande…');
-  if(!vision) vision=(async()=>{
-   const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js');
-   return pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{dtype:'q8',device:'wasm'});
-  })().catch(e=>{vision=null;throw e});
-  const classify=await vision;
-  const url=URL.createObjectURL(file);
-  try {
-   const ranks=await classify(url,candidates.map(x=>x[0]));
-   const best=candidates.find(x=>x[0]===ranks[0]?.label);
-   const name=best && best[1]!=='Objeto desconocido'?best[1]:'';
-   // La puntuación compara las opciones disponibles y puede equivocarse.
-   const clear=!!name && ranks[0].score>=0.65 && ranks[0].score-(ranks[1]?.score||0)>=0.30;
-   return {name,review:!clear};
-  } finally {URL.revokeObjectURL(url)}
- } catch {return {name:'',review:true}}
+export function productName(answer){
+ const t=fold(answer).slice(0,200);
+ if(!t||/\b(desconocido|unknown|cannot|unable|not sure|no puedo)\b/.test(t))return '';
+ for(const label of ['Bebida vegetal','Batido de chocolate']){
+  if(aliases.find(x=>x[1]===label)[0].test(t))return label;
+ }
+ const matches=aliases.slice(0,-2).filter(([r])=>r.test(t));
+ if(matches.length!==1)return '';
+ let name=matches[0][1];
+ if(name==='Leche'){
+  if(/\b(semidesnatada|semi desnatada|semi skimmed|semi skim)\b/.test(t))name+=' semidesnatada';
+  else if(/\b(desnatada|skimmed)\b/.test(t))name+=' desnatada';
+  else if(/\b(entera|whole milk|full fat)\b/.test(t))name+=' entera';
+  if(/\b(sin lactosa|lactose free)\b/.test(t))name+=' sin lactosa';
+ }
+ if(name==='Aceite'&&/\b(oliva|olive)\b/.test(t))name+=' de oliva';
+ if(name==='Arroz'&&/\b(blanco|white)\b/.test(t))name+=' blanco';
+ if(name==='Arroz'&&/\b(integral|brown)\b/.test(t))name+=' integral';
+ return name;
+}
+async function resize(file){
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  const scale=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement('canvas');canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  return await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error('imagen')),'image/jpeg',0.9));
+ }finally{URL.revokeObjectURL(url)}
+}
+let worker=null;
+function reset(){if(worker)worker.terminate();worker=null}
+function run(file,progress){
+ return new Promise((resolve,reject)=>{
+  if(!worker){
+   worker=new Worker(new URL('./vision-worker.js?v=3',import.meta.url),{type:'module'});
+  }
+  const cleanup=()=>{clearTimeout(timer);window.removeEventListener('despensa-cancel',cancel)};
+  const cancel=()=>{cleanup();reset();const err=Error('Cancelado');err.name='AbortError';reject(err)};
+  const timer=setTimeout(()=>{cleanup();reset();reject(Error('Tiempo agotado'))},240000);
+  window.addEventListener('despensa-cancel',cancel,{once:true});
+  worker.onmessage=e=>{
+   const m=e.data;
+   if(m.type==='download')progress('Descargando IA gratuita… '+m.percent+'% de un archivo. La primera vez puede tardar.');
+   if(m.type==='analyze')progress('La IA está identificando el producto…');
+   if(m.type==='result'){cleanup();resolve(m.answer)}
+   if(m.type==='error'){cleanup();reset();reject(Error(m.message))}
+  };
+  worker.onerror=()=>{cleanup();reset();reject(Error('No se pudo iniciar la IA'))};
+  worker.postMessage({file});
+ });
+}
+async function readLabel(file){
+ let ocr, timer, cancel;
+ const stopped=new Promise((_,reject)=>{
+  const stop=()=>{const err=Error('Cancelado');err.name='AbortError';reject(err)};
+  cancel=stop;window.addEventListener('despensa-cancel',cancel,{once:true});
+  timer=setTimeout(()=>reject(Error('Lectura agotada')),30000);
+ });
+ try{
+  return await Promise.race([stopped,(async()=>{
+   if(!window.Tesseract)await new Promise((ok,no)=>{
+    const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=no;document.head.append(s);
+   });
+   ocr=await window.Tesseract.createWorker('spa');
+   return (await ocr.recognize(file)).data.text||'';
+  })()]);
+ }finally{clearTimeout(timer);window.removeEventListener('despensa-cancel',cancel);if(ocr)await ocr.terminate()}
+}
+export async function recognize(file,progress){
+ let answer='',name='';
+ try{
+  progress('Preparando la foto…');
+  const small=await resize(file);
+  progress('Cargando la IA gratuita. La primera vez descarga unos 260 MB…');
+  answer=await run(small,progress);
+  name=productName(answer);
+  if(name==='Leche'){
+   try{
+    const label=identifyText(await readLabel(file));
+    if(label&&/^Leche\b/.test(label))name=label;
+   }catch(err){if(err.name==='AbortError')return {name:'',review:true,cancelled:true}}
+  }
+  if(!name){
+   // Una respuesta breve fuera del diccionario se ofrece para revisión.
+   const suggestion=answer.trim().replace(/[.!]$/,'').trim();
+   if(/^[a-záéíóúüñ][a-záéíóúüñ ]{2,48}$/i.test(suggestion)&&suggestion.split(/\s+/).length<=6&&!/\b(desconocido|unknown|cannot|unable|puedo|parece|perhaps)\b/i.test(suggestion))
+    return {name:suggestion[0].toUpperCase()+suggestion.slice(1).toLowerCase(),review:true};
+  }
+  return {name,review:!name};
+ }catch(err){
+  if(err.name==='AbortError')return {name:'',review:true,cancelled:true};
+  // Lectura de etiqueta como respaldo cuando el dispositivo no puede ejecutar el modelo.
+  try{
+   progress('La IA no está disponible. Intentando leer la etiqueta…');
+   const label=identifyText(await readLabel(file));
+   return {name:label||'',review:true,unavailable:true};
+  }catch(err){return {name:'',review:true,unavailable:true,cancelled:err.name==='AbortError'}}
+ }
 }

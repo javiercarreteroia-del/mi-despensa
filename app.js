@@ -18,20 +18,24 @@ $('photo').onchange=async e=>{
  const input=e.target,f=input.files[0];if(!f||busy)return;
  busy=true;input.disabled=true;
  const owner=storageKey,qty=Number($('qty').value)||1;
+ const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar análisis';
+ $('status').after(cancel);
+ cancel.onclick=()=>window.dispatchEvent(new Event('despensa-cancel'));
  try {
-  const {recognize}=await import('./recognition.js?v=2');
+  const {recognize}=await import('./recognition.js?v=3');
   const result=await recognize(f,status);
+  if(result.cancelled){status('Análisis cancelado.');return}
   if(owner!==storageKey){status('La cuenta cambió. Vuelve a fotografiar el producto.');return}
   if(result.name&&!result.review){
    add(result.name,qty);status('Añadido: '+result.name+'. Puedes editarlo en la lista.');
   } else {
    $('name').value=result.name||'';$('qty').value=qty;
-   status(result.name?'Sugerencia: '+result.name+'. Confirma el nombre con «Añadir a la cesta».':'No pude identificarlo con seguridad. Escribe el nombre y pulsa «Añadir a la cesta».');
+   status(result.unavailable?'La IA local no pudo ejecutarse. '+(result.name?'Etiqueta leída: '+result.name+'. Confirma con «Añadir a la cesta».':'Escribe el nombre y pulsa «Añadir a la cesta».'):(result.name?'Sugerencia: '+result.name+'. Confirma el nombre con «Añadir a la cesta».':'No pude identificarlo con seguridad. Escribe el nombre y pulsa «Añadir a la cesta».'));
    $('name').focus();
   }
  } catch {
   status('No se pudo analizar la foto. Comprueba Internet o escribe el nombre.');
- } finally {busy=false;input.disabled=false;input.value=''}
+ } finally {cancel.remove();busy=false;input.disabled=false;input.value=''}
 };
 $('finish').onclick=()=>$('dialog').showModal();$('cancel').onclick=()=>$('dialog').close();
 $('all').onclick=()=>{if(!confirm('¿Confirmas que has comprado todos los productos?'))return;items=[];save();render();$('dialog').close();status('Cesta vaciada.')};
