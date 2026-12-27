@@ -14,11 +14,25 @@ let queue=Promise.resolve();
 function add(name,qty){items.push({id:crypto.randomUUID(),name,qty,bought:false});save();render()}
 $('add').onsubmit=e=>{e.preventDefault();let n=$('name').value.trim();if(!n)return;add(n,Number($('qty').value));$('name').value='';$('qty').value=1;status('Producto añadido.')};
 function script(src){return new Promise((ok,no)=>{let s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)})}
-$('photo').onchange=async e=>{let f=e.target.files[0];if(!f||busy)return;busy=true;let id=crypto.randomUUID(),obj={id,name:'Producto de la foto',qty:Number($('qty').value)||1,bought:false};items.push(obj);save();render();status('Foto añadida. Intentando leer el texto del envase…');
- try{if(!window.Tesseract)await script('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');let result=await Tesseract.recognize(f,'spa+eng');let lines=result.data.text.split('\n').map(x=>x.trim()).filter(x=>/[a-záéíóúñ]{3}/i.test(x));if(lines.length){obj.name=lines.sort((a,b)=>b.length-a.length)[0].slice(0,80);status('Nombre sugerido: compruébalo antes de comprar.');}else status('No pude leer el nombre. Puedes escribirlo.')}
- catch{status('No pude reconocer la foto. Escribe el nombre.')}
- if(items.some(x=>x.id===id)){save();render()}
- busy=false;e.target.value=''};
+$('photo').onchange=async e=>{
+ const input=e.target,f=input.files[0];if(!f||busy)return;
+ busy=true;input.disabled=true;
+ const owner=storageKey,qty=Number($('qty').value)||1;
+ try {
+  const {recognize}=await import('./recognition.js?v=2');
+  const result=await recognize(f,status);
+  if(owner!==storageKey){status('La cuenta cambió. Vuelve a fotografiar el producto.');return}
+  if(result.name&&!result.review){
+   add(result.name,qty);status('Añadido: '+result.name+'. Puedes editarlo en la lista.');
+  } else {
+   $('name').value=result.name||'';$('qty').value=qty;
+   status(result.name?'Sugerencia: '+result.name+'. Confirma el nombre con «Añadir a la cesta».':'No pude identificarlo con seguridad. Escribe el nombre y pulsa «Añadir a la cesta».');
+   $('name').focus();
+  }
+ } catch {
+  status('No se pudo analizar la foto. Comprueba Internet o escribe el nombre.');
+ } finally {busy=false;input.disabled=false;input.value=''}
+};
 $('finish').onclick=()=>$('dialog').showModal();$('cancel').onclick=()=>$('dialog').close();
 $('all').onclick=()=>{if(!confirm('¿Confirmas que has comprado todos los productos?'))return;items=[];save();render();$('dialog').close();status('Cesta vaciada.')};
 $('partial').onclick=()=>{items=items.filter(x=>!x.bought);save();render();$('dialog').close();status('Los pendientes siguen en la cesta.')};
