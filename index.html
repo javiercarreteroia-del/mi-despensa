@@ -1,8 +1,13 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#165c48"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><title>Mi Despensa</title></head><body>
-<header><h1>Mi Despensa</h1><p>Tu próxima compra</p></header>
-<main><section><h2>Añadir producto</h2><form id="add"><label>Descripción<input id="name" required placeholder="Ej. Leche entera"></label><label>Cantidad<input id="qty" type="number" min="1" max="999" value="1" required></label><button>Añadir a la cesta</button></form>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#165c48"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><title>Mi Despensa</title><script src="install.js" defer></script><style>
+#items li.family-heading{display:block;background:#e4f0e9;border-radius:8px;margin:18px 0 5px;padding:8px 12px;color:#165c48;list-style:none}
+#items .family-heading h3{margin:0;font-size:1rem}
+#voice[aria-pressed="true"]{background:#a83232;color:white}
+</style></head><body>
+<header><h1>Mi Despensa</h1><p>Tu próxima compra</p><p id="app-version">Versión 6.0</p>
+<div id="install-panel"><button id="install-app" type="button">Instalar Mi Despensa</button><p id="install-help" role="status" hidden></p></div></header>
+<main><section><h2>Añadir producto</h2><form id="add"><label>Descripción<input id="name" required placeholder="Ej. Leche entera"></label><button id="voice" type="button" aria-pressed="false">🎙️ Dictar producto</button><label>Cantidad<input id="qty" type="number" min="1" max="999" value="1" required></label><button>Añadir a la cesta</button></form>
 <label class="photo">📸 Fotografiar producto<input id="photo" type="file" accept="image/*" capture="environment"></label><p id="status" role="status"></p></section>
 <section><h2>Lista de la compra <span id="count"></span></h2><ul id="items"></ul><button id="finish" type="button">Finalizar compra</button></section>
 <section><details><summary>Cuenta y sincronización</summary><p>Opcional. Configura primero Supabase en config.js.</p><form id="login"><label>Correo<input id="email" type="email" required></label><label>Contraseña<input id="password" type="password" minlength="6" required></label><button>Entrar</button><button type="button" id="register">Crear cuenta</button></form><button id="logout" hidden>Cerrar sesión</button><p id="account"></p></details></section></main>
 <dialog id="dialog"><h2>¿Has conseguido comprarlo todo?</h2><p>Si faltó algo, marca solo los productos que compraste en la lista.</p><button id="all">Sí, todo</button><button id="partial">Guardar pendientes</button><button id="cancel">Cancelar</button></dialog>
-<script src="config.js"></script><script src="app.js"></script></body></html>
+<script src="config.js"></script><script src="families.js"></script><script src="label-reader.js"></script><script src="app.js"></script><script src="voice.js"></script></body></html>
